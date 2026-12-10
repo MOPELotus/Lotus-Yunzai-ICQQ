@@ -4,7 +4,8 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "test": "bun test"
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "description": "Lotus-Yunzai · ICQQ 协议适配器",
   "packageManager": "bun@1.4.4",
@@ -15,5 +16,12 @@
   "homepage": "https://github.com/MOPELotus/Lotus-Yunzai-ICQQ#readme",
   "bugs": {
     "url": "https://github.com/MOPELotus/Lotus-Yunzai-ICQQ/issues"
+  },
+  "dependencies": {
+    "@icqqjs/icqq": "1.13.8"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.3"
   }
 }
