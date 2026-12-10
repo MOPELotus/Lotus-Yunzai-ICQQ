@@ -103,7 +103,8 @@ test("interactive slider can complete via explicit callback and stale actions re
       onLoginChallenge: async (challenge, actions, signal) => {
         challengeSignal = signal;
         expect(signal.aborted).toBe(false);
-        expect(challenge).toEqual({ kind: "slider", url: "https://verify.example/private" });
+        expect(challenge).toMatchObject({ kind: "slider", url: "https://verify.example/private" });
+        expect(challenge.attemptId).toMatch(/^[a-f0-9-]{36}$/u);
         action = actions; await actions.submitSlider("provided-ticket");
       } });
     const lease = await factory(scope, controller.signal);
@@ -221,4 +222,24 @@ test("replaced, cancelled and timed out challenges never report successful compl
       expect(signals[1]?.reason).not.toBe("icqq-login-complete");
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("remote auth retains bounded device fields, shares attempt ID across stages, and resumes only explicitly", async () => {
+ const directory=await mkdtemp(join(tmpdir(),"lotus-icqq-remote-auth-"));const bus=new EventEmitter();let online=false,logins=0;const stages:string[]=[];
+ const native=Object.assign(bus,{uin:12345,isOnline:()=>online,login(){logins++;if(logins===1)bus.emit("system.login.qrcode",{image:Buffer.of(1)});else{online=true;bus.emit("system.online");}},terminate(){online=false;},
+ qrcodeLogin:async()=>{bus.emit("system.login.auth",{url:"https://accounts.qq.com/login/attack",device:{guid:"fixture-guid",qimei36:"fixture-qimei",subappid:"1",secret:"not-a-device-field",model:"bad\nmodel"}});},
+ pickFriend:()=>({sendMsg:async()=>({})}),pickGroup:()=>({sendMsg:async()=>({})})});
+ let attempt="";const factory=createIcqqNativeSdkFactory({dataDirectory:directory,importModule:async()=>({createClient:()=>native}),onLoginChallenge:async(challenge,actions)=>{
+  stages.push(challenge.kind);if(!attempt)attempt=challenge.attemptId!;expect(challenge.attemptId).toBe(attempt);
+  if(challenge.kind==="qrcode"){expect(logins).toBe(1);await actions.confirmQrCode();}
+  else {expect(challenge.device).toEqual({guid:"fixture-guid",qimei36:"fixture-qimei",subappid:"1"});expect(logins).toBe(1);await actions.resumeAuth!();}
+ }});
+ try{const lease=await factory(scope,new AbortController().signal);expect(stages).toEqual(["qrcode","auth"]);expect(logins).toBe(2);await lease.close();}finally{await rm(directory,{recursive:true,force:true});}
+});
+
+test("explicit challenge cancel ends the login attempt and terminates locally without logout",async()=>{
+ const directory=await mkdtemp(join(tmpdir(),"lotus-icqq-remote-cancel-"));const bus=new EventEmitter();let terminations=0;let cancelledSignal:AbortSignal|undefined;
+ const native=Object.assign(bus,{uin:12345,isOnline:()=>false,login(){bus.emit("system.login.device",{phone:"***0000"});},terminate(){terminations++;},pickFriend:()=>({sendMsg:async()=>({})}),pickGroup:()=>({sendMsg:async()=>({})})});
+ const factory=createIcqqNativeSdkFactory({dataDirectory:directory,importModule:async()=>({createClient:()=>native}),onLoginChallenge:async(_c,actions,signal)=>{cancelledSignal=signal;await actions.cancelLogin!();}});
+ try{await expect(factory(scope,new AbortController().signal)).rejects.toThrow("icqq:aborted");expect(terminations).toBe(1);expect(cancelledSignal?.reason).toBe("icqq-login-cancelled");expect(bus.eventNames()).toEqual([]);}finally{await rm(directory,{recursive:true,force:true});}
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { IcqqSdkClient, IcqqSdkFactory, IcqqSdkLease, IcqqScope } from "./gateway.ts";
@@ -32,9 +33,13 @@ export interface IcqqLoginActions {
   sendSmsCode(): Promise<void>;
   submitSmsCode(code: string): Promise<void>;
   confirmQrCode(): Promise<void>;
+  resumeAuth?(): Promise<void>;
+  cancelLogin?(): Promise<void>;
 }
 export interface IcqqLoginChallenge {
   readonly kind: "qrcode" | "slider" | "device" | "auth";
+  readonly attemptId?: string;
+  readonly device?: Readonly<Record<string, string>>;
   readonly image?: Uint8Array;
   readonly url?: string;
   readonly phone?: string;
@@ -105,6 +110,7 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
         ...(options.version === undefined ? {} : { ver: options.version }),
         ...(options.signEndpoint === undefined ? {} : { sign_api_addr: options.signEndpoint }) });
     } catch { throw new IcqqSdkError("sdk-unavailable"); }
+    const attemptId = randomUUID();
     let closed = false, disconnected = false;
     let challengeController: AbortController | undefined;
     const offlineController = new AbortController();
@@ -132,7 +138,7 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
           if (settled) return;
           if (!error && (native.uin !== account || !native.isOnline() || disconnected)) error = new IcqqSdkError("account-mismatch");
           settled = true;
-          challengeController?.abort(error ? "icqq-login-failed" : "icqq-login-complete");
+          challengeController?.abort(error ? error.code === "aborted" ? "icqq-login-cancelled" : "icqq-login-failed" : "icqq-login-complete");
           clearTimeout(timer);
           signal.removeEventListener("abort", abort);
           for (const dispose of disposers.splice(0)) dispose();
@@ -153,7 +159,14 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
             challengeController = new AbortController();
             const challengeSignal = AbortSignal.any([signal, challengeController.signal]);
             const data = typeof payload === "object" && payload !== null ? payload as Record<string, unknown> : {};
-            const challenge: IcqqLoginChallenge = { kind,
+            const device: Record<string, string> = {};
+            if (kind === "auth" && data.device && typeof data.device === "object" && !Array.isArray(data.device)) {
+              for (const key of ["guid", "qimei", "qimei36", "subappid", "platform", "brand", "model", "bssid", "devInfo", "sysVersion"]) {
+                const field = Object.getOwnPropertyDescriptor(data.device, key);
+                if (field && "value" in field && typeof field.value === "string" && field.value.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(field.value)) device[key] = field.value;
+              }
+            }
+            const challenge: IcqqLoginChallenge = { kind, attemptId, ...(Object.keys(device).length && { device: Object.freeze(device) }),
               ...(typeof data.url === "string" ? { url: data.url } : {}),
               ...(typeof data.phone === "string" ? { phone: data.phone } : {}),
               ...(data.image instanceof Uint8Array ? { image: new Uint8Array(data.image) } : {}) };
@@ -171,6 +184,16 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
               sendSmsCode: () => invoke("sendSmsCode", []),
               submitSmsCode: code => invoke("submitSmsCode", [code]),
               confirmQrCode: () => invoke("qrcodeLogin", []),
+              async resumeAuth() {
+                if (closed || settled || signal.aborted || current !== generation) throw new IcqqSdkError("aborted");
+                if (kind !== "auth") throw new IcqqSdkError("configuration");
+                await native.login(account, options.password);
+                if (!settled && native.isOnline()) finish();
+              },
+              async cancelLogin() {
+                if (closed || settled || signal.aborted || current !== generation) throw new IcqqSdkError("aborted");
+                finish(new IcqqSdkError("aborted"));
+              },
             };
             void Promise.resolve().then(() => {
               if (!settled && !closed && !signal.aborted && generation === current) return callback(challenge, actions, challengeSignal);
