@@ -17,7 +17,9 @@ Lotus-Yunzai · ICQQ 协议适配器，使用 Bun 与 TypeScript，实现 ICQQ �
 - 登录交互结束或替换时取消旧交互；掉线后原 lease 失效，宿主可据 `offlineSignal` 关闭会话。SDK 自动重连关闭，不自动改用其他账号。
 - scoped gateway 的同会话引用缓存、接收监听器清理和本地连接终止；关闭连接不执行远程令牌注销。
 
-scoped gateway 的文件发送、临时会话发送及无法确认来源的引用仍返回不支持。宿主原生动作桥接的支持范围由宿主版本决定，不保证覆盖 SDK 的全部能力。
+scoped gateway 的文件发送、临时会话发送及无法确认来源的引用仍返回不支持。
+
+Lotus-Yunzai 宿主通过原生 lease 接入共同 QQ 业务层，另行实现文件收发与群文件管理、媒体按需解析、单次公告与音乐分享，以及带来源群证明的临时私聊回复。宿主路径的临时私聊可收发文字、图片、语音、视频并发送引用和合并转发；临时文件及音乐分享没有对应 SDK 路由，明确返回不支持。两种接入接口的能力分别验证，具体范围见主仓的[协议适配器说明](https://github.com/MOPELotus/Lotus-Yunzai/blob/main/docs/operator/protocol-adapters.md)。上述接线仍仅经过离线模拟，没有真实账号验收。
 
 ## 安装与验证
 
