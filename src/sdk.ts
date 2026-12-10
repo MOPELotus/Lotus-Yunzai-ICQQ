@@ -89,7 +89,8 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
     if (scope.adapter !== "icqq" || scope.platform !== undefined || !Number.isSafeInteger(account) || account <= 0 ||
         String(account) !== scope.account || !scope.instance || /[\r\n\0]/u.test(scope.instance)) throw new IcqqSdkError("configuration");
     let mod: unknown;
-    try { mod = await (options.importModule ?? (() => import("@icqqjs/icqq")))(); }
+    const packageName: string = "@icqqjs/icqq";
+    try { mod = await (options.importModule ?? (() => import(packageName)))(); }
     catch { throw new IcqqSdkError("sdk-unavailable"); }
     signal.throwIfAborted();
     const api = mod as Partial<IcqqModule>;
