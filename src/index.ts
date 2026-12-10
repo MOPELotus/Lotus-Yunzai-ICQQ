@@ -9,3 +9,5 @@ export type { IcqqGatewayOptions, IcqqScope, IcqqSdkClient, IcqqSdkFactory, Icqq
 export type { ProtocolConversation, ProtocolGateway, ProtocolIncomingMessage, ProtocolMessagePart, ProtocolReceipt, ProtocolReplyPart, ProtocolScope } from "./protocol.ts";
 export { createIcqqSdkFactory, createIcqqNativeSdkFactory, subscribeIcqq, IcqqSdkError } from "./sdk.ts";
 export type { IcqqSdkOptions, NativeIcqqClient, IcqqModule, IcqqLoginChallenge, IcqqLoginActions, IcqqNativeSdkLease, IcqqNativeSdkFactory } from "./sdk.ts";
+export { createIcqqQuotedHistory } from './quoted-history.ts';
+export type { IcqqQuotedHistoryClient, IcqqQuotedHistoryTarget } from './quoted-history.ts';
