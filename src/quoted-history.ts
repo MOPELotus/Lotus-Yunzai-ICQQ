@@ -18,7 +18,7 @@ export function createIcqqQuotedHistory(account:number,client:IcqqQuotedHistoryC
   const active=()=>!signal.aborted&&client.uin===account&&online();
   if(!active()||pending>=16||!row(raw)||raw.self_id!==undefined&&raw.self_id!==account||!id(raw.user_id)||!row(raw.source))return;
   const source=raw.source;
-  if(!id(source.user_id)||!uint(source.seq)||!id(source.time)||!random(source.rand))return;
+  if(!id(source.user_id)||!uint(source.seq)||!id(source.time)||source.rand!==undefined&&!random(source.rand))return;
   const group=raw.message_type==='group',privateChat=raw.message_type==='private';
   if(!group&&!privateChat||group&&!id(raw.group_id)||privateChat&&source.user_id!==account&&source.user_id!==raw.user_id)return;
   const temporary=privateChat&&raw.sub_type==='group';
@@ -31,7 +31,7 @@ export function createIcqqQuotedHistory(account:number,client:IcqqQuotedHistoryC
   try{
    const result=await Promise.race([Promise.resolve().then(()=>bounded.aborted?undefined:getHistory.call(target,group?source.seq as number:source.time as number,1)),new Promise<undefined>(resolve=>{cancel=()=>resolve(undefined);bounded.addEventListener('abort',cancel,{once:true});if(bounded.aborted)cancel();})]);
    if(!active()||bounded.aborted||!Array.isArray(result)||result.length!==1||!row(result[0]))return;
-   const message=result[0];if(message.message_type!==raw.message_type||typeof message.message_id!=='string'||!message.message_id||!Array.isArray(message.message)||message.seq!==source.seq||message.rand!==source.rand||message.time!==source.time)return;
+   const message=result[0];if(message.message_type!==raw.message_type||typeof message.message_id!=='string'||!message.message_id||!Array.isArray(message.message)||message.seq!==source.seq||source.rand!==undefined&&message.rand!==source.rand||message.time!==source.time)return;
    const sender=message.user_id??message.from_id;
    if(sender!==source.user_id)return;
    if(group){if(message.group_id!==raw.group_id)return;}

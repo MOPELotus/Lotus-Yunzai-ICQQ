@@ -13,7 +13,7 @@ test('wrong group, sender, sequence, random, time, private recipient and account
  for(const patch of [{group_id:45},{user_id:23},{seq:11},{rand:21},{time:101},{message_type:'private'}]){let calls=0;const target={getChatHistory:async()=>{calls++;return[{...old,...patch}];}};const read=createIcqqQuotedHistory(11,{uin:11,pickGroup:()=>target,pickFriend:()=>target},()=>true);expect(await read(group,new AbortController().signal)).toBeUndefined();expect(calls).toBe(1);}
  for(const patch of [{from_id:22,to_id:99},{from_id:99,to_id:11}]){const target={getChatHistory:async()=>[{...old,message_type:'private',group_id:undefined,...patch}]};const read=createIcqqQuotedHistory(11,{uin:11,pickGroup:()=>target,pickFriend:()=>target},()=>true);expect(await read({...group,message_type:'private',group_id:undefined,user_id:22},new AbortController().signal)).toBeUndefined();}
  let calls=0;const target={getChatHistory:async()=>{calls++;return[old];}},read=createIcqqQuotedHistory(11,{uin:11,pickGroup:()=>target,pickFriend:()=>target},()=>true);
- expect(await read({...group,self_id:99},new AbortController().signal)).toBeUndefined();expect(await read({...group,source:{...source,rand:undefined}},new AbortController().signal)).toBeUndefined();expect(calls).toBe(0);
+ expect(await read({...group,self_id:99},new AbortController().signal)).toBeUndefined();expect(await read({...group,source:{...source,rand:"bad"}},new AbortController().signal)).toBeUndefined();expect(calls).toBe(0);
  const control=new AbortController(),pending=createIcqqQuotedHistory(11,{uin:11,pickGroup:()=>({getChatHistory:()=>new Promise(()=>{})}),pickFriend:()=>target},()=>true)(group,control.signal);control.abort();expect(await pending).toBeUndefined();
 });
 test('SDK quote deadline is twenty seconds and cancellation settles without a second SDK read',async()=>{
@@ -23,3 +23,5 @@ test('SDK quote deadline is twenty seconds and cancellation settles without a se
  expect(await read(group,new AbortController().signal)).toBeUndefined();expect(calls).toBeLessThanOrEqual(1);
  }finally{timer.mockRestore();}
 });
+
+test('source without random still validates exact SDK sender/sequence/time, matching optional quote metadata',async()=>{const target={getChatHistory:async()=>[old]},read=createIcqqQuotedHistory(11,{uin:11,pickGroup:()=>target,pickFriend:()=>target},()=>true);expect((await read({...group,source:{user_id:22,seq:10,time:100}},new AbortController().signal))?.message_id).toBe('provider-old');});
