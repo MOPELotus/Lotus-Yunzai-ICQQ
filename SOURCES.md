@@ -23,3 +23,5 @@
 
 - 仅参考 [TRSS ICQQ 插件](https://gitee.com/TimeRainStarSky/Yunzai-ICQQ-Plugin) 的 SDK 调用模式：群引用使用来源序号读取一条历史，私聊引用使用来源时间读取一条历史。不复制或分发该插件及内部 SDK 源码。
 - 本适配器在上述现有调用模式上增加当前账号、真实会话、发送者、序号和时间的精确核对；来源提供随机值时再精确核对随机值，以及 20 秒上限和中断处理。仅已确认的来源消息进入宿主统一引用、媒体和附件读取接口；无法核对时不猜测消息 ID，也不扩大历史查询范围。
+
+- 仅参考 TRSS Yunzai-ICQQ-Plugin 的 getBot/getPick、本机 SDK 方法转发、递归转发消息及 Markdown mix/direct/separate 调用流程；`src/native-extension.ts` 为独立编写的 TypeScript 实现，不复制或分发其实现源码。固定来源 SHA：`27e1e430beb8157b81db007347ed278e4d63e920`，源仓库：https://github.com/TimeRainStarSky/Yunzai-ICQQ-Plugin ，作者：时雨🌌星空。核对该 SHA 的根目录未发现许可证文件，不能将公开可读视为任意代码再分发授权。本机扩展接口不提供远程 JSON 方法执行，也不包含私有 ICQQ SDK 源码。

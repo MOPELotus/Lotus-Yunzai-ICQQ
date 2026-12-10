@@ -11,3 +11,5 @@ export { createIcqqSdkFactory, createIcqqNativeSdkFactory, subscribeIcqq, IcqqSd
 export type { IcqqSdkOptions, NativeIcqqClient, IcqqModule, IcqqLoginChallenge, IcqqLoginActions, IcqqNativeSdkLease, IcqqNativeSdkFactory } from "./sdk.ts";
 export { createIcqqQuotedHistory } from './quoted-history.ts';
 export type { IcqqQuotedHistoryClient, IcqqQuotedHistoryTarget } from './quoted-history.ts';
+export { createIcqqNativeExtension } from './native-extension.ts';
+export type { IcqqMarkdownOptions, IcqqNativeExtensionOptions } from './native-extension.ts';

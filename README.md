@@ -46,6 +46,9 @@ ICQQ_OFFLINE_SDK_TEST=1 bun test
 - `createIcqqSdkFactory(options)`：为 `createIcqqGateway` 提供 SDK lease。
 - `createIcqqNativeSdkFactory(options)`：返回 `{ native, client, offlineSignal, close }`，供宿主原生事件与动作桥接；使用 `native` 前须核对 `client.isOnline()`。
 - `subscribeIcqq(client, event, handler)`：正确处理 SDK 的可调用订阅清理器，避免移除其他监听器。
+- `createIcqqNativeExtension(account, sdk, options)`：为可信本机宿主扩展提供 SDK 与 pick 对象兼容接口；绑定方法接收者，递归处理合并转发，按实际安装 SDK 的 Converter 校验 `raw` / `long_msg` 消息类型。不会注册远程 JSON 方法执行入口。
+
+原生扩展可选 `markdown.mode`（`false`、`markdown`、`mix`）、`markdown.button`（`false`、`direct`、`separate`）及 `appid`；默认保持普通消息发送。混合模式会各发送一次普通内容和 Markdown 转发，发送结果不确定时不会自动重发。图片使用目标会话的 SDK 上传；本地文件转 Markdown 链接须由宿主提供既有 `fileToUrl` 发布函数，缺少该函数时明确失败，不猜造公开链接。宿主普通消息与可信扩展使用相同配置。
 
 工厂配置包含绝对路径 `dataDirectory`，以及可选的 `platform`、客户端 `version`、`password`、`signEndpoint`、`loginTimeoutMs`、`diagnose` 和 `onLoginChallenge`。这里的 `version` 是 QQ 客户端版本，SDK 依赖版本仍固定为 `1.13.8`。
 
