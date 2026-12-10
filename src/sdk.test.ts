@@ -243,3 +243,11 @@ test("explicit challenge cancel ends the login attempt and terminates locally wi
  const factory=createIcqqNativeSdkFactory({dataDirectory:directory,importModule:async()=>({createClient:()=>native}),onLoginChallenge:async(_c,actions,signal)=>{cancelledSignal=signal;await actions.cancelLogin!();}});
  try{await expect(factory(scope,new AbortController().signal)).rejects.toThrow("icqq:aborted");expect(terminations).toBe(1);expect(cancelledSignal?.reason).toBe("icqq-login-cancelled");expect(bus.eventNames()).toEqual([]);}finally{await rm(directory,{recursive:true,force:true});}
 });
+test("an early QR confirmation re-arms only a fresh UI generation without automatically retrying login",async()=>{
+ const directory=await mkdtemp(join(tmpdir(),"lotus-icqq-qr-wait-")),bus=new EventEmitter();let online=false,confirmations=0;const signals:AbortSignal[]=[];
+ const native=Object.assign(bus,{uin:12345,isOnline:()=>online,login(){bus.emit("system.login.qrcode",{image:Buffer.of(1)});},qrcodeLogin:async()=>{confirmations++;if(confirmations===1)bus.emit("internal.error.qrcode",48,"not scanned");else{online=true;bus.emit("system.online");}},terminate(){},pickFriend:()=>({sendMsg:async()=>({})}),pickGroup:()=>({sendMsg:async()=>({})})});
+ const factory=createIcqqNativeSdkFactory({dataDirectory:directory,importModule:async()=>({createClient:()=>native}),onLoginChallenge:async(_challenge,actions,signal)=>{
+  signals.push(signal);expect(confirmations).toBe(signals.length-1);await actions.confirmQrCode();
+ }});
+ try{const lease=await factory(scope,new AbortController().signal);expect(confirmations).toBe(2);expect(signals).toHaveLength(2);expect(signals[0]?.reason).toBe("icqq-login-replaced");expect(signals[1]?.reason).toBe("icqq-login-complete");await lease.close();}finally{await rm(directory,{recursive:true,force:true});}
+});

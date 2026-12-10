@@ -133,6 +133,7 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
       await new Promise<void>((resolve, reject) => {
         let settled = false;
         const handlers = new Map<string, Handler>();
+        let lastQrPayload: unknown;
         const disposers: (() => void)[] = [];
         const finish = (error?: IcqqSdkError) => {
           if (settled) return;
@@ -154,6 +155,7 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
             diagnose("login-action-required");
             const callback = options.onLoginChallenge;
             if (!callback) return finish(new IcqqSdkError("login-action-required"));
+            lastQrPayload = kind === "qrcode" ? payload : undefined;
             const current = ++generation;
             challengeController?.abort("icqq-login-replaced");
             challengeController = new AbortController();
@@ -202,6 +204,11 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
             });
           });
         }
+        // SDK 1.13.8 reports an explicit early QR confirmation as 48/53 without issuing
+        // a new challenge. Re-arm the UI generation; the user must click again.
+        handlers.set("internal.error.qrcode", code => {
+          if (!settled && !closed && !signal.aborted && (code === 48 || code === 53) && lastQrPayload !== undefined) handlers.get("system.login.qrcode")?.(lastQrPayload);
+        });
         for (const event of offlineEvents) handlers.set(event, () => finish(new IcqqSdkError("login-failed")));
         try {
           for (const [event, handler] of handlers) disposers.push(subscribeIcqq(native, event, handler));
