@@ -108,6 +108,7 @@ test("interactive slider can complete via explicit callback and stale actions re
       } });
     const lease = await factory(scope, controller.signal);
     expect(lease.client.isOnline()).toBe(true); expect(challengeSignal?.aborted).toBe(true);
+    expect(challengeSignal?.reason).toBe("icqq-login-complete");
     await expect(action!.submitSlider("stale-ticket")).rejects.toThrow("icqq:aborted");
     await lease.close(); expect(native.eventNames()).toEqual([]);
   } finally { await rm(directory, { recursive: true, force: true }); }
@@ -190,6 +191,34 @@ test("QR, device SMS and identity challenges expose only explicit matching actio
         } });
       const lease = await factory(scope, new AbortController().signal); expect(lease.client.isOnline()).toBe(true);
       await lease.close(); expect(stopped).toBe(true); expect(bus.eventNames()).toEqual([]);
+    }
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("replaced, cancelled and timed out challenges never report successful completion", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "lotus-icqq-reasons-"));
+  try {
+    for (const mode of ["cancel", "timeout"] as const) {
+      const bus = new EventEmitter();
+      const signals: AbortSignal[] = [];
+      const controller = new AbortController();
+      const native = Object.assign(bus, {
+        uin: 12345, isOnline: () => false,
+        login: () => bus.emit("system.login.qrcode", { image: Buffer.of(1) }),
+        terminate: () => {}, pickFriend: () => ({ sendMsg: async () => ({}) }), pickGroup: () => ({ sendMsg: async () => ({}) }),
+      });
+      const factory = createIcqqSdkFactory({ dataDirectory: directory, loginTimeoutMs: 20,
+        importModule: async () => ({ createClient: () => native }),
+        onLoginChallenge: (challenge, _actions, signal) => {
+          signals.push(signal);
+          if (challenge.kind === "qrcode") bus.emit("system.login.device", { url: "https://example.invalid/verification" });
+          else if (mode === "cancel") controller.abort("user-cancelled");
+        } });
+      await expect(factory(scope, controller.signal)).rejects.toThrow(mode === "cancel" ? "icqq:aborted" : "icqq:login-timeout");
+      expect(signals).toHaveLength(2);
+      expect(signals[0]?.reason).toBe("icqq-login-replaced");
+      expect(signals[1]?.aborted).toBe(true);
+      expect(signals[1]?.reason).not.toBe("icqq-login-complete");
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

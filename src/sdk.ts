@@ -115,7 +115,7 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
     const close = () => {
       if (closed) return;
       closed = true;
-      challengeController?.abort();
+      challengeController?.abort("icqq-login-closed");
       offlineController.abort();
       signal.removeEventListener("abort", close);
       for (const dispose of offlineDisposers.splice(0)) dispose();
@@ -130,8 +130,9 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
         const disposers: (() => void)[] = [];
         const finish = (error?: IcqqSdkError) => {
           if (settled) return;
+          if (!error && (native.uin !== account || !native.isOnline() || disconnected)) error = new IcqqSdkError("account-mismatch");
           settled = true;
-          challengeController?.abort();
+          challengeController?.abort(error ? "icqq-login-failed" : "icqq-login-complete");
           clearTimeout(timer);
           signal.removeEventListener("abort", abort);
           for (const dispose of disposers.splice(0)) dispose();
@@ -148,7 +149,7 @@ export function createIcqqNativeSdkFactory(options: IcqqSdkOptions): IcqqNativeS
             const callback = options.onLoginChallenge;
             if (!callback) return finish(new IcqqSdkError("login-action-required"));
             const current = ++generation;
-            challengeController?.abort();
+            challengeController?.abort("icqq-login-replaced");
             challengeController = new AbortController();
             const challengeSignal = AbortSignal.any([signal, challengeController.signal]);
             const data = typeof payload === "object" && payload !== null ? payload as Record<string, unknown> : {};
