@@ -20,7 +20,8 @@ const row = (value: unknown): value is Row => !!value && typeof value === "objec
 const text = (value: unknown) => String(value ?? "");
 const markdownText = (value: unknown) => text(value).replace(/https?:\/\/[^\s<>]+/gu, "<$&>");
 export async function createIcqqNativeExtension(account: number, sdk: Row, options: IcqqNativeExtensionOptions): Promise<Row> {
-  const imported: any = await (options.importModule ?? (() => import("@icqqjs/icqq")))();
+  const packageName: string = "@icqqjs/icqq";
+  const imported: any = await (options.importModule ?? (() => import(packageName)))();
   const module = imported.default ?? imported;
   const converter = module.Converter?.prototype;
   if (!converter || sdk.uin !== account) throw new Error("icqq-extension-sdk");
