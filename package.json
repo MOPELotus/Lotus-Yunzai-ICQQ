@@ -18,7 +18,7 @@
     "url": "https://github.com/MOPELotus/Lotus-Yunzai-ICQQ/issues"
   },
   "dependencies": {
-    "@icqqjs/icqq": "1.13.8"
+    "@icqqjs/icqq": "1.14.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

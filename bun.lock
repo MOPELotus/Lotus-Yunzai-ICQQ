@@ -5,7 +5,7 @@
     "": {
       "name": "@lotus-yunzai/adapter-icqq",
       "dependencies": {
-        "@icqqjs/icqq": "1.13.8",
+        "@icqqjs/icqq": "1.14.0",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -14,7 +14,7 @@
     },
   },
   "packages": {
-    "@icqqjs/icqq": ["@icqqjs/icqq@1.13.8", "https://npm.pkg.github.com/download/@icqqjs/icqq/1.13.8/d5283878af1e26cc979d984ca179b1e224508bf2", { "dependencies": { "axios": "1.12.0", "log4js": "^6.9.1", "long": "^5.2.3", "pngjs": "^7.0.0", "probe-image-size": "^7.2.3", "protobufjs": "^6.10.0", "silk-wasm": "^3.6.1", "triptrap": "^0.0.17", "ws": "8.18.0" }, "optionalDependencies": { "@icqqjs/qqsign": "*" } }, "sha512-DtaxT9cCUzx3ReVjhK/rVnZytCjbBT7cfFMHBUHe8G6c8C9/z7FxEbPZxNgJOKNXUvvnHC/5fphMlNUp/N2laQ=="],
+    "@icqqjs/icqq": ["@icqqjs/icqq@1.14.0", "https://npm.pkg.github.com/download/@icqqjs/icqq/1.14.0/fca4c96ce02d36a4b56a5a39c54b35ccefdc2edc", { "dependencies": { "axios": "1.12.0", "log4js": "^6.9.1", "long": "^5.2.3", "pngjs": "^7.0.0", "probe-image-size": "^7.2.3", "protobufjs": "^6.10.0", "silk-wasm": "^3.6.1", "triptrap": "^0.0.17", "ws": "8.18.0" }, "optionalDependencies": { "@icqqjs/qqsign": "*" } }, "sha512-WZjelsJaisDT+4VCz7B9gZHVn9k7Ca37ef0suDs5SECOrxsopkPjbjssYegBJb79AltXlgMth0K5mBnXEfnZHA=="],
 
     "@protobufjs/aspromise": ["@protobufjs/aspromise@1.1.2", "", {}, "sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ=="],
 

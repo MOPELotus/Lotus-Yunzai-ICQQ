@@ -32,8 +32,8 @@ test("fixed SDK uses config-only constructor and explicit account login; listene
     expect(f.counts().imports).toBe(0);
     const lease = await f.factory(scope, new AbortController().signal);
     expect(f.logins).toEqual([[12345, "private-password"]]);
-    expect(f.configs[0]).toMatchObject({ reconn_interval: 0, log_level: "off" });
-    expect(String(f.configs[0]?.data_dir)).toEndWith("/74657374/12345");
+    expect(f.configs[0]).toMatchObject({ reconn_interval: 0, log_level: "off", platform: 2, NTLogin: true });
+    expect(String(f.configs[0]?.data_dir)).toEndWith(join("74657374", "12345"));
     let received = 0;
     const dispose = lease.client.on("message", () => received++);
     f.bus.emit("message", {}); dispose(); f.bus.emit("message", {});
@@ -117,10 +117,10 @@ test("interactive slider can complete via explicit callback and stale actions re
 
 // Explicit opt-in: imports the authorized local dependency and substitutes its login method.
 // Does not open a QQ session, send a login packet or need account credentials.
-test.skipIf(process.env.ICQQ_OFFLINE_SDK_TEST !== "1")("installed 1.13.8 client constructor and emitter API match the bridge without login", async () => {
+test.skipIf(process.env.ICQQ_OFFLINE_SDK_TEST !== "1")("installed 1.14.0 client constructor and emitter API match the bridge without login", async () => {
   const module = await import("@icqqjs/icqq");
   const metadata = await import("@icqqjs/icqq/package.json");
-  expect(metadata.version).toBe("1.13.8");
+  expect(metadata.version).toBe("1.14.0");
   const directory = await mkdtemp(join(tmpdir(), "lotus-icqq-private-api-"));
   let created: NativeIcqqClient | undefined;
   let online = false;
@@ -129,6 +129,8 @@ test.skipIf(process.env.ICQQ_OFFLINE_SDK_TEST !== "1")("installed 1.13.8 client 
       importModule: async () => ({ createClient(config: Record<string, unknown>) {
         const client = module.createClient(config);
         expect(client.isOnline()).toBe(false);
+        expect(client.apk.ver).toBe("9.5.0");
+        expect(client.device.model).not.toMatch(/^ICQQ\b/u);
         expect(typeof client.submitSlider).toBe("function"); expect(typeof client.sendSmsCode).toBe("function");
         expect(typeof client.submitSmsCode).toBe("function"); expect(typeof client.qrcodeLogin).toBe("function");
         for (const method of ["getFriendList", "getGroupList", "getGroupInfo", "getGroupMemberInfo", "getGroupMemberList",
@@ -250,4 +252,94 @@ test("an early QR confirmation re-arms only a fresh UI generation without automa
   signals.push(signal);expect(confirmations).toBe(signals.length-1);await actions.confirmQrCode();
  }});
  try{const lease=await factory(scope,new AbortController().signal);expect(confirmations).toBe(2);expect(signals).toHaveLength(2);expect(signals[0]?.reason).toBe("icqq-login-replaced");expect(signals[1]?.reason).toBe("icqq-login-complete");await lease.close();}finally{await rm(directory,{recursive:true,force:true});}
+});
+
+test("each fresh challenge renews its own timeout and device verification resumes explicitly", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "lotus-icqq-renewed-challenge-"));
+  const bus = new EventEmitter();
+  let online = false, logins = 0;
+  const stages: { kind: string; expiresAt?: number; signal: AbortSignal; resume?: () => Promise<void> }[] = [];
+  const native = Object.assign(bus, {
+    uin: 12345, isOnline: () => online,
+    login() { if (++logins === 1) bus.emit("system.login.slider", {}); else { online = true; bus.emit("system.online"); } },
+    terminate() { online = false; },
+    pickFriend: () => ({ sendMsg: async () => ({}) }), pickGroup: () => ({ sendMsg: async () => ({}) }),
+  });
+  const factory = createIcqqNativeSdkFactory({ dataDirectory: directory, loginTimeoutMs: 240,
+    importModule: async () => ({ createClient: () => native }),
+    async onLoginChallenge(challenge, actions, signal) {
+      stages.push({ kind: challenge.kind, expiresAt: challenge.expiresAt, signal, resume: actions.resumeAuth });
+      expect(challenge.expiresAt).toBeGreaterThan(Date.now() + 150);
+      await Bun.sleep(150);
+      if (challenge.kind === "slider") bus.emit("system.login.device", { url: "https://accounts.qq.com/safe/verify" });
+      else await actions.resumeAuth!();
+    },
+  });
+  try {
+    const lease = await factory(scope, new AbortController().signal);
+    expect(stages.map(stage => stage.kind)).toEqual(["slider", "device"]);
+    expect(stages[1]!.expiresAt! - stages[0]!.expiresAt!).toBeGreaterThanOrEqual(100);
+    expect(stages[0]!.signal.reason).toBe("icqq-login-replaced");
+    expect(logins).toBe(2); expect(lease.client.isOnline()).toBe(true);
+    await expect(stages[0]!.resume!()).rejects.toThrow("icqq:aborted");
+    await lease.close();
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("login and action failures expose bounded diagnostics without challenge credentials", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "lotus-icqq-diagnostics-"));
+  try {
+    for (const mode of ["login", "action", "offline"] as const) {
+      const bus = new EventEmitter(); let online = false;
+      const diagnostics: unknown[] = [];
+      const native = Object.assign(bus, {
+        uin: 12345, isOnline: () => online,
+        login() {
+          if (mode === "login") bus.emit("system.login.error", { code: 17, message: "QQ rejected password=secret-password https://ti.qq.com/private?ticket=secret-ticket phone 13800138000 {\"ticket\":\"private-json\"}" });
+          else if (mode === "action") bus.emit("system.login.slider", {});
+          else { online = true; bus.emit("system.online"); }
+        },
+        submitSlider: async () => { throw new Error("slider failed secret-ticket secret-randstr sid=private-session"); },
+        terminate() { online = false; },
+        pickFriend: () => ({ sendMsg: async () => ({}) }), pickGroup: () => ({ sendMsg: async () => ({}) }),
+      });
+      const factory = createIcqqNativeSdkFactory({ dataDirectory: directory, password: "secret-password",
+        importModule: async () => ({ createClient: () => native }),
+        diagnose: (code, details) => { diagnostics.push({ code, details }); },
+        onLoginChallenge: async (_challenge, actions) => { await actions.submitSlider("secret-ticket", "secret-randstr", "private-session"); },
+      });
+      if (mode === "offline") {
+        const lease = await factory(scope, new AbortController().signal);
+        bus.emit("system.offline.network", { code: 103, message: "connection lost token=private-token" });
+        expect(diagnostics).toContainEqual({ code: "account-offline", details: { event: "system.offline.network", errorCode: 103, message: "connection lost [credential]" } });
+        expect(lease.offlineSignal.aborted).toBe(true); await lease.close();
+      } else {
+        await expect(factory(scope, new AbortController().signal)).rejects.toThrow("icqq:login-failed");
+        expect(diagnostics).toContainEqual(expect.objectContaining({ code: mode === "login" ? "login-error" : "login-action-failed" }));
+      }
+      const log = JSON.stringify(diagnostics);
+      for (const secret of ["secret-password", "secret-ticket", "secret-randstr", "private-session", "private-token", "private-json", "13800138000", "https://ti.qq.com"]) expect(log).not.toContain(secret);
+      if (mode === "login") expect(log).toContain('"errorCode":17');
+    }
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("challenge timeout stays bounded and explicit platform/version override defaults", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "lotus-icqq-defaults-"));
+  try {
+    for (const loginTimeoutMs of [0, -1, 1_800_001, Number.NaN]) {
+      expect(() => createIcqqNativeSdkFactory({ dataDirectory: directory, loginTimeoutMs })).toThrow("icqq:configuration");
+    }
+    expect(() => createIcqqNativeSdkFactory({ dataDirectory: directory, loginTimeoutMs: 1_800_000 })).not.toThrow();
+    let config: Record<string, unknown> | undefined;
+    const bus = new EventEmitter(); let online = false;
+    const native = Object.assign(bus, { uin: 12345, isOnline: () => online,
+      login() { online = true; bus.emit("system.online"); }, terminate() { online = false; },
+      pickFriend: () => ({ sendMsg: async () => ({}) }), pickGroup: () => ({ sendMsg: async () => ({}) }) });
+    const factory = createIcqqNativeSdkFactory({ dataDirectory: directory, platform: 5, version: "custom-version", loginTimeoutMs: 600_000,
+      importModule: async () => ({ createClient(value: Record<string, unknown>) { config = value; return native; } }) });
+    const lease = await factory(scope, new AbortController().signal);
+    expect(config).toMatchObject({ platform: 5, ver: "custom-version", NTLogin: true });
+    await lease.close();
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });

@@ -8,7 +8,7 @@ function fixture(markdown?: Parameters<typeof createIcqqNativeExtension>[2]['mar
  const controller=new AbortController();return{sdk,target,sent,forwards,files,controller,setOffline:()=>{online=false;},
   create:()=>createIcqqNativeExtension(50001,sdk,{signal:controller.signal,online:()=>online,markdown})};
 }
-test('actual 1.13.8 Converter bounds trusted raw types; dynamic SDK/pick methods retain receiver',async()=>{
+test('actual installed Converter bounds trusted raw types; dynamic SDK/pick methods retain receiver',async()=>{
  const f=fixture(),bot=await f.create();expect(bot.getForwardMsg('real-resid')).toBe('real-resid');const pick=bot.pickGroup('5');expect(pick.ping()).toBe('test');expect(pick.raw).toBe(f.target);expect(pick.getInfo()).toEqual({nickname:'test'});
  await pick.sendMsg({type:'raw',data:{type:'long_msg',resid:'resid'}});expect(f.sent[0].parts).toEqual([{type:'long_msg',resid:'resid'}]);
  await expect(pick.sendMsg({type:'raw',data:{type:'constructor'}})).rejects.toThrow('unsupported');
